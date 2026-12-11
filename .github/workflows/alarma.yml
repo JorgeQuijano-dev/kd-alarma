@@ -1,0 +1,39 @@
+# Alarma insistente: la lanza Healthchecks.io (webhook a repository_dispatch, tipo "alarma") cuando un check
+# critico pasa a DOWN. Menciona al usuario en Discord cada minuto hasta que reacciona con el check al primer
+# aviso, las webs responden bien 2 veces seguidas o pasan 3 horas.
+# Secretos: DISCORD_TOKEN, DISCORD_CHANNEL_ID, DISCORD_USER_ID. Variable opcional: ALARMA_URLS.
+name: Alarma
+on:
+  repository_dispatch:
+    types: [alarma]
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Nombre del check (para pruebas)
+        default: prueba
+permissions:
+  contents: read
+concurrency:
+  group: alarma
+  cancel-in-progress: false
+jobs:
+  alarma:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Avisar hasta confirmar
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+          DISCORD_USER_ID: ${{ secrets.DISCORD_USER_ID }}
+          CHECK: ${{ github.event.client_payload.check || inputs.check || 'desconocido' }}
+          URLS: ${{ vars.ALARMA_URLS || 'https://cntro.es/salud https://www.cntro.es/ https://dobleguardia.es/' }}
+          INTERVAL_SECONDS: ${{ vars.ALARMA_INTERVALO || '60' }}
+          MAX_MINUTES: ${{ vars.ALARMA_MAX_MIN || '180' }}
+        run: node alarma.mjs
